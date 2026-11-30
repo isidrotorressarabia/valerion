@@ -21,7 +21,7 @@ class MercadoPago:
             follow_redirects=False,
             trust_env=False,
             timeout=httpx.Timeout(12, connect=4),
-            headers={"Authorization": f"Bearer {token}"},
+            headers={"Authorization": f"Bearer {token.strip()}"},
         )
 
     def call(self, method: str, path: str, **options) -> dict:
@@ -29,7 +29,20 @@ class MercadoPago:
             response = self.http.request(method, path, **options)
             response.raise_for_status()
             return response.json()
-        except (httpx.HTTPError, ValueError):
+        except httpx.HTTPStatusError as exc:
+            log.warning(
+                "mercadopago_http_error path=%s status=%s body=%s",
+                path,
+                exc.response.status_code,
+                exc.response.text[:400],
+            )
+            raise HTTPException(
+                502, "Mercado Pago no respondió correctamente. Reintenta."
+            ) from None
+        except (httpx.HTTPError, ValueError) as exc:
+            log.warning(
+                "mercadopago_error path=%s type=%s", path, type(exc).__name__
+            )
             raise HTTPException(
                 502, "Mercado Pago no respondió correctamente. Reintenta."
             ) from None

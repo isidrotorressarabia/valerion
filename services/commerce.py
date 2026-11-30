@@ -272,10 +272,10 @@ def attach(app, templates, require_admin, require_write, current_session):
             },
             "external_reference": str(order["id"]),
             "metadata": {"checkout_key": str(checkout_key)},
-            "notification_url": origin + "/api/pagos/webhook?source_news=webhooks",
             "payer": {"email": user["email"]},
         }
         if origin.startswith("https:"):
+            data["notification_url"] = origin + "/api/pagos/webhook?source_news=webhooks"
             data["auto_return"] = "approved"
         try:
             url, preference_id = app.state.gateway.preference(data, str(checkout_key))

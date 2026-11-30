@@ -26,7 +26,9 @@ class Settings:
         if environment not in {"development", "production", "test"}:
             raise RuntimeError("APP_ENV debe ser development, test o production.")
         production = environment == "production"
-        raw = config.get("PUBLIC_BASE_URL", "").rstrip("/")
+        raw = (
+            config.get("PUBLIC_BASE_URL") or config.get("RENDER_EXTERNAL_URL") or ""
+        ).strip().rstrip("/")
         if production and not raw:
             raise RuntimeError(
                 "Configura PUBLIC_BASE_URL con el origen HTTPS de la tienda."
@@ -57,9 +59,9 @@ class Settings:
             hosts.update({"localhost", "127.0.0.1", "testserver"})
         if any("*" in host or "/" in host or ":" in host for host in hosts):
             raise RuntimeError("ALLOWED_HOSTS requiere nombres de host explícitos.")
-        secret = config.get("MERCADOPAGO_WEBHOOK_SECRET", "")
-        collector = config.get("MERCADOPAGO_COLLECTOR_ID", "")
-        if config.get("MERCADOPAGO_ACCESS_TOKEN") and (
+        secret = (config.get("MERCADOPAGO_WEBHOOK_SECRET") or "").strip()
+        collector = (config.get("MERCADOPAGO_COLLECTOR_ID") or "").strip()
+        if (config.get("MERCADOPAGO_ACCESS_TOKEN") or "").strip() and (
             not secret or not collector.isdecimal()
         ):
             raise RuntimeError(

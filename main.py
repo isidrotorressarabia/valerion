@@ -161,7 +161,7 @@ def create_app(db_url: str | None = None, admin_password: str | None = None,
         try:app.state.cloud=cloud_settings(config.get('CLOUDINARY_URL'))
         except ValueError:raise RuntimeError('Configura CLOUDINARY_URL antes de iniciar.') from None
         
-        mp_token = config.get("MERCADOPAGO_ACCESS_TOKEN")
+        mp_token = (config.get("MERCADOPAGO_ACCESS_TOKEN") or "").strip()
         app.state.gateway = MercadoPago(mp_token) if mp_token else None
         
         app.state.cloud_uploader=cloudinary.uploader.upload
