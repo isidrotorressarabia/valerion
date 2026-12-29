@@ -4,79 +4,170 @@
 {% block scripts %}<script defer src="{{ asset('js/public.js') }}"></script><script defer src="{{ asset('js/account.js') }}"></script><script defer src="{{ asset('js/account-extra.js') }}"></script>{% endblock %}
 {% block body %}{% include 'public_header.html' %}
 <main id="main" class="wrap account-wrap">
-  <p class="eyebrow">MI CUENTA</p>
-  <h1>Tu perfil</h1>
-  <p id="account-message" role="status" aria-live="polite">Cargando…</p>
-  <div class="account-columns">
-    <section class="account-card">
-      <h2>Datos personales y de envío</h2>
-      <div class="security-badge compact" role="note">
-        {{ ui_icon('lock') }}
-        <span class="small muted">Tus datos de domicilio están cifrados con AES-256-GCM y protegidos contra accesos no autorizados.</span>
-      </div>
-      <form id="profile-form">
-        <div class="form-grid-2">
-          <label>Nombre completo<input name="nombre" required minlength="2" maxlength="100" autocomplete="name"></label>
-          <label>Correo electrónico<input name="email" readonly type="email"></label>
-        </div>
-        <div class="form-grid-2">
-          <label>Teléfono de entrega<input name="telefono" type="tel" autocomplete="tel" maxlength="25" placeholder="+52 667 123 4567"></label>
-          <label>Canal preferido
-            <select name="canal_preferido">
-              <option value="email">Correo</option><option value="telefono">Teléfono</option><option value="whatsapp">WhatsApp</option><option value="tienda">Tienda</option><option value="web">Web</option>
-            </select>
-          </label>
-        </div>
-        <fieldset class="delivery-fieldset">
-          <legend>{{ ui_icon('location') }} Domicilio de entrega</legend>
-          <label>Calle y número (exterior e interior)<input name="direccion" autocomplete="street-address" maxlength="400"></label>
-          <div class="form-grid-2">
-            <label>Colonia o fraccionamiento<input name="colonia" maxlength="150"></label>
-            <label>Código postal<input name="cp" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" inputmode="numeric"></label>
-          </div>
-          <div class="form-grid-2">
-            <label>Ciudad o municipio<input name="ciudad" autocomplete="address-level2" maxlength="120"></label>
-            <label>Estado<input name="estado" autocomplete="address-level1" maxlength="80"></label>
-          </div>
-          <label>Persona que recibe (+18 años)<input name="recibe" maxlength="100"></label>
-          <label>Referencias de ubicación<input name="referencias" maxlength="300"></label>
-          <details>
-            <summary>Coordenadas GPS exactas (opcionales)</summary>
-            <div class="form-grid-2">
-              <label>Latitud<input name="latitud" type="number" min="-90" max="90" step="any"></label>
-              <label>Longitud<input name="longitud" type="number" min="-180" max="180" step="any"></label>
-            </div>
-          </details>
-        </fieldset>
-        <label class="check-label"><input name="preferencia_contacto" type="checkbox"> Deseo que me contacten con información de la marca.</label>
-        <p class="small muted">Puedes retirar esta preferencia cuando quieras. Guardarla no envía ningún mensaje.</p>
-        <button class="button" disabled>Guardar cambios</button>
-      </form>
-    </section>
-    <section class="account-card">
-      <h2>Seguridad de acceso</h2>
-      <form id="password-form">
-        <label>Contraseña actual<input name="actual" type="password" required maxlength="256" autocomplete="current-password"></label>
-        <label>Nueva contraseña<input name="nueva" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
-        <p class="small muted">Al cambiarla se cerrarán todas tus sesiones.</p>
-        <button class="button secondary" disabled>Cambiar contraseña</button>
-      </form>
-      <hr><button id="account-logout" class="text-link">Cerrar todas mis sesiones</button>
-      <hr><h2>Privacidad y derechos ARCO</h2>
-      <p class="small muted">Descarga tus datos o elimina y anonimiza tu cuenta.</p>
-      <p><a href="/cuenta/privacidad">Ir a privacidad →</a></p>
-    </section>
+  <div class="client-header-row">
+    <div>
+      <p class="eyebrow">TU ESPACIO VALERION</p>
+      <h1 id="client-welcome">Tu cuenta</h1>
+      <p id="account-message" class="small muted" role="status" aria-live="polite">Cargando…</p>
+    </div>
+    <div class="client-tabs" role="tablist" aria-label="Secciones de mi cuenta">
+      <button type="button" role="tab" aria-selected="true" data-ctab="active">Compras en curso</button>
+      <button type="button" role="tab" aria-selected="false" data-ctab="history">Historial de compras</button>
+      <button type="button" role="tab" aria-selected="false" data-ctab="cart">Mi Carrito <span id="tab-cart-badge" class="cart-badge">0</span></button>
+      <button type="button" role="tab" aria-selected="false" data-ctab="profile">Perfil y dirección</button>
+    </div>
   </div>
-  <section class="account-card" id="verify-box" hidden>
+
+  <section class="account-card verify-banner" id="verify-box" hidden>
     <h2>Verifica tu correo</h2>
-    <p class="small muted">Necesitas verificar tu correo para comprar. Revisa tu bandeja o pide un nuevo enlace.</p>
+    <p class="small muted">Necesitas verificar tu correo para comprar y recibir tus tickets y guías de envío.</p>
     <button class="button secondary" id="verify-resend" type="button">Reenviar enlace</button>
     <p id="verify-message" role="status" aria-live="polite"></p>
   </section>
-  <section class="account-card">
-    <h2>Mis pedidos</h2>
-    <div id="order-history" aria-live="polite"></div>
-    <nav class="pagination" aria-label="Mis pedidos"><button class="button secondary" id="order-prev" disabled>Anterior</button><button class="button secondary" id="order-next" disabled>Siguiente</button></nav>
+
+  <!-- PESTAÑA 1: COMPRAS EN CURSO -->
+  <section id="panel-active" class="client-panel">
+    <div id="active-orders-list" class="orders-stack" aria-live="polite">Cargando tus pedidos activos…</div>
+  </section>
+
+  <!-- PESTAÑA 2: HISTORIAL DE COMPRAS -->
+  <section id="panel-history" class="client-panel" hidden>
+    <div class="account-card">
+      <div class="history-toolbar">
+        <h2>Historial de compras</h2>
+        <select id="order-status-filter" aria-label="Filtrar por estado">
+          <option value="all">Todos los estados</option>
+          <option value="pendiente">Pendiente</option>
+          <option value="pagada">Pagada</option>
+          <option value="en_preparacion">En preparación</option>
+          <option value="enviada">Enviada</option>
+          <option value="entregada">Entregada</option>
+          <option value="cancelada">Cancelada</option>
+        </select>
+      </div>
+      <div id="order-history" class="orders-stack" aria-live="polite"></div>
+      <nav class="pagination" aria-label="Mis pedidos">
+        <button class="button secondary" id="order-prev" disabled>Anterior</button>
+        <button class="button secondary" id="order-next" disabled>Siguiente</button>
+      </nav>
+    </div>
+  </section>
+
+  <!-- PESTAÑA 3: MI CARRITO -->
+  <section id="panel-cart" class="client-panel" hidden>
+    <div class="cart-layout">
+      <div class="cart-main-col">
+        <div class="account-card" id="cart-shipping-progress" hidden></div>
+        <div class="account-card">
+          <h2>Botellas en tu carrito</h2>
+          <div id="cart-items-host" aria-live="polite">Cargando carrito…</div>
+        </div>
+        <div class="account-card">
+          <p class="eyebrow">COLECCIÓN VALERION</p>
+          <h2>Agregar otra expresión</h2>
+          <div id="mini-catalog-host" class="mini-catalog-grid"></div>
+        </div>
+      </div>
+
+      <aside class="account-card cart-summary-card">
+        <h2>Resumen de compra</h2>
+        <div class="security-badge compact" role="note">
+          {{ ui_icon('lock') }}
+          <span class="small muted" id="cart-address-preview">Verificando dirección cifrada…</span>
+        </div>
+        <dl class="cart-totals">
+          <div><dt>Subtotal</dt><dd id="cart-subtotal">$0.00 MXN</dd></div>
+          <div><dt>Envío asegurado</dt><dd id="cart-shipping">Gratis</dd></div>
+          <div class="cart-total-row"><dt>Total</dt><dd id="cart-total">$0.00 MXN</dd></div>
+        </dl>
+        <form id="cart-checkout-form" action="/comprar-carrito" method="POST">
+          <input type="hidden" name="csrf" id="cart-csrf" value="">
+          <input type="hidden" name="checkout_key" id="cart-checkout-key" value="">
+          <label class="check-label small">
+            <input type="checkbox" name="acepto_terminos" id="cart-terms" required>
+            <span>Soy mayor de 18 años y acepto los <a href="/terminos" target="_blank" rel="noopener">Términos</a> y la política de <a href="/envios-devoluciones" target="_blank" rel="noopener">envíos y devoluciones</a>.</span>
+          </label>
+          <button type="submit" class="button" id="cart-pay-btn" disabled>Pagar carrito con Mercado Pago ↗</button>
+        </form>
+        <p id="cart-address-warning" class="small muted" hidden>Completa tu dirección de envío en «Perfil y dirección» para habilitar el pago.</p>
+      </aside>
+    </div>
+  </section>
+
+  <!-- PESTAÑA 4: PERFIL Y DIRECCIÓN SEGURA -->
+  <section id="panel-profile" class="client-panel" hidden>
+    <div class="account-columns">
+      <section class="account-card">
+        <h2>Datos personales y de envío</h2>
+        <div class="security-badge compact" role="note">
+          {{ ui_icon('lock') }}
+          <span class="small muted">Tus datos de domicilio están cifrados con AES-256-GCM y protegidos contra accesos no autorizados.</span>
+        </div>
+        <form id="profile-form">
+          <div class="form-grid-2">
+            <label>Nombre completo<input name="nombre" required minlength="2" maxlength="100" autocomplete="name"></label>
+            <label>Correo electrónico<input name="email" readonly type="email"></label>
+          </div>
+          <div class="form-grid-2">
+            <label>Teléfono de entrega<input name="telefono" type="tel" autocomplete="tel" maxlength="25" placeholder="+52 667 123 4567"></label>
+            <label>Canal preferido
+              <select name="canal_preferido">
+                <option value="email">Correo</option><option value="telefono">Teléfono</option><option value="whatsapp">WhatsApp</option><option value="tienda">Tienda</option><option value="web">Web</option>
+              </select>
+            </label>
+          </div>
+          <fieldset class="delivery-fieldset">
+            <legend>{{ ui_icon('location') }} Domicilio de entrega</legend>
+            <label>Calle y número (exterior e interior)<input name="direccion" autocomplete="street-address" maxlength="400"></label>
+            <div class="form-grid-2">
+              <label>Colonia o fraccionamiento<input name="colonia" maxlength="150"></label>
+              <label>Código postal<input name="cp" autocomplete="postal-code" maxlength="5" pattern="[0-9]{5}" inputmode="numeric"></label>
+            </div>
+            <div class="form-grid-2">
+              <label>Ciudad o municipio<input name="ciudad" autocomplete="address-level2" maxlength="120"></label>
+              <label>Estado<input name="estado" autocomplete="address-level1" maxlength="80"></label>
+            </div>
+            <label>Persona que recibe (+18 años)<input name="recibe" maxlength="100"></label>
+            <label>Referencias de ubicación<input name="referencias" maxlength="300"></label>
+            <details>
+              <summary>Coordenadas GPS exactas (opcionales)</summary>
+              <div class="form-grid-2">
+                <label>Latitud<input name="latitud" type="number" min="-90" max="90" step="any"></label>
+                <label>Longitud<input name="longitud" type="number" min="-180" max="180" step="any"></label>
+              </div>
+            </details>
+          </fieldset>
+          <label class="check-label"><input name="preferencia_contacto" type="checkbox"> Deseo que me contacten con información de la marca.</label>
+          <p class="small muted">Puedes retirar esta preferencia cuando quieras. Guardarla no envía ningún mensaje.</p>
+          <button class="button" disabled>Guardar cambios</button>
+        </form>
+      </section>
+      <section class="account-card">
+        <h2>Seguridad de acceso</h2>
+        <form id="password-form">
+          <label>Contraseña actual<input name="actual" type="password" required maxlength="256" autocomplete="current-password"></label>
+          <label>Nueva contraseña<input name="nueva" type="password" required minlength="12" maxlength="256" autocomplete="new-password"></label>
+          <p class="small muted">Al cambiarla se cerrarán todas tus sesiones.</p>
+          <button class="button secondary" disabled>Cambiar contraseña</button>
+        </form>
+        <hr><button id="account-logout" class="text-link">Cerrar todas mis sesiones</button>
+        <hr><h2>Privacidad y derechos ARCO</h2>
+        <p class="small muted">Descarga tus datos o elimina y anonimiza tu cuenta.</p>
+        <p><a href="/cuenta/privacidad">Ir a privacidad →</a></p>
+      </section>
+    </div>
   </section>
 </main>
+
+<dialog id="ticket-dialog" class="edit-dialog ticket-dialog" aria-labelledby="ticket-title">
+  <div class="dialog-heading no-print">
+    <div><p class="eyebrow">COMPROBANTE DE COMPRA</p><h2 id="ticket-title">Ticket de pedido</h2></div>
+    <button class="dialog-close" data-close="ticket-dialog" aria-label="Cerrar ticket">×</button>
+  </div>
+  <div id="ticket-body" class="ticket-sheet">Cargando ticket…</div>
+  <div class="dialog-actions no-print">
+    <button type="button" class="button secondary" id="ticket-print">Imprimir / Guardar PDF</button>
+    <button type="button" class="button" data-close="ticket-dialog">Cerrar</button>
+  </div>
+</dialog>
 {% include 'public_footer.html' %}{% endblock %}

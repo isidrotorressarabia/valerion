@@ -1,0 +1,133 @@
+{% extends 'base.html' %}
+{% block title %}Inventario · Valerion{% endblock %}
+{% block body_class %}admin-page{% endblock %}
+{% block scripts %}<script defer src="{{ asset('js/inventory.js') }}"></script>{% endblock %}
+{% block body %}
+<aside class="admin-sidebar">
+  <a href="/" class="wordmark">VALERION<span>ADMINISTRACIÓN</span></a>
+  <p class="eyebrow">ADMINISTRACIÓN</p>
+  <a href="/admin">▦ Catálogo</a>
+  <a href="/admin/inventario" class="sidebar-active" aria-current="page">◫ Inventario</a>
+  <a href="/admin/ventas">Ventas</a>
+  <a href="/admin/clientes">Clientes</a>
+  <a href="/admin/contenido">✎ Contenido del sitio</a>
+  <a href="/admin/estudio">◈ Diseño y contacto</a>
+  <a href="/admin/sistema">◉ Sistema y respaldos</a>
+  <a href="/" target="_blank" rel="noopener">Ver sitio web ↗</a>
+  <div class="sidebar-bottom"><div class="avatar">V</div><div><strong>{{ username }}</strong><small>Administrador</small></div></div>
+</aside>
+<main id="main" class="admin-main">
+  <header class="admin-topline"><span>Valerion / Administración / <strong>Inventario</strong></span><a href="/admin/ventas">Ver pedidos ↗</a></header>
+  <nav class="admin-mobile-nav" aria-label="Administración">
+    <a href="/admin">Catálogo</a><a href="/admin/inventario" aria-current="page">Inventario</a><a href="/admin/ventas">Ventas</a><a href="/admin/clientes">Clientes</a><a href="/admin/estudio">Diseño</a><a href="/admin/sistema">Sistema</a>
+  </nav>
+  <div class="admin-heading">
+    <div>
+      <p class="eyebrow">CONTROL DE EXISTENCIAS Y LOTES</p>
+      <h1>Gestión de Inventario</h1>
+      <p class="muted">Ajusta existencias en tiempo real, consulta alertas de stock bajo y audita tu Kardex.</p>
+    </div>
+    <div class="inv-top-actions">
+      <a class="button secondary" href="/api/admin/inventario/exportar" download>Exportar CSV ↓</a>
+      <button class="button" id="open-movement-btn" type="button">+ Registrar entrada de lote</button>
+    </div>
+  </div>
+
+  <div class="metrics inv-metrics">
+    <article><p>Botellas disponibles</p><strong id="inv-kpi-bottles">—</strong><span>Listas para despacho</span></article>
+    <article><p>Valor del inventario</p><strong id="inv-kpi-value">—</strong><span>Precio público (MXN)</span></article>
+    <article class="metric-warn"><p>Stock bajo</p><strong id="inv-kpi-low">—</strong><span>En umbral mínimo</span></article>
+    <article><p>Agotados / Reservadas</p><strong id="inv-kpi-out">—</strong><span>En órdenes pendientes</span></article>
+  </div>
+
+  <section class="admin-catalog">
+    <div class="inv-toolbar">
+      <label class="search-field inv-search"><span aria-hidden="true">⌕</span><input id="inv-search" type="search" placeholder="Buscar por nombre, SKU o lote…" maxlength="100"></label>
+      <div class="inv-filters">
+        <select id="inv-filter-status" aria-label="Filtrar por estado">
+          <option value="all">Estado: Todos</option>
+          <option value="ok">Disponible</option>
+          <option value="low">Stock bajo</option>
+          <option value="out">Agotado</option>
+        </select>
+        <select id="inv-filter-cat" aria-label="Filtrar por categoría">
+          <option value="all">Categoría: Todas</option>
+        </select>
+      </div>
+    </div>
+    <p id="inv-status" class="small muted" role="status" aria-live="polite">Cargando inventario…</p>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Expresión / Lote</th>
+            <th>Categoría</th>
+            <th>Precio MXN</th>
+            <th>Existencias rápidas</th>
+            <th>Mín. / Res.</th>
+            <th>Estado</th>
+            <th>Publicado</th>
+            <th>Acciones</th>
+          </tr>
+        </thead>
+        <tbody id="inv-rows"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="admin-catalog inv-kardex-box">
+    <div class="admin-catalog-header">
+      <h2>Movimientos recientes (Kardex)</h2>
+      <span class="count-pill">Auditoría activa</span>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead>
+          <tr>
+            <th>Fecha</th>
+            <th>Producto</th>
+            <th>Tipo</th>
+            <th>Cantidad</th>
+            <th>Stock</th>
+            <th>Motivo / Referencia</th>
+            <th>Responsable</th>
+          </tr>
+        </thead>
+        <tbody id="inv-kardex-rows"></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<dialog id="movement-dialog" class="edit-dialog inv-dialog" aria-labelledby="mov-title">
+  <div class="dialog-heading">
+    <div><p class="eyebrow">KARDEX DE INVENTARIO</p><h2 id="mov-title">Registrar movimiento</h2></div>
+    <button class="dialog-close" data-close="movement-dialog" aria-label="Cerrar">×</button>
+  </div>
+  <form id="movement-form" class="inv-form">
+    <label>Producto<select id="mov-product" name="producto_id" required></select></label>
+    <div class="form-grid-2">
+      <label>Tipo de movimiento
+        <select id="mov-type" name="tipo">
+          <option value="entrada">Entrada de vinata (+)</option>
+          <option value="venta">Venta manual / cata (−)</option>
+          <option value="merma">Merma / daño (−)</option>
+          <option value="ajuste">Ajuste de conteo exacto (=)</option>
+        </select>
+      </label>
+      <label>Cantidad (botellas)<input id="mov-qty" name="cantidad" type="number" min="0" max="999999" value="12" required></label>
+    </div>
+    <div class="form-grid-3">
+      <label>SKU<input id="mov-sku" name="sku" maxlength="60" placeholder="VAL-ESP-750"></label>
+      <label>Lote<input id="mov-lote" name="lote" maxlength="60" placeholder="Lote 2026-04"></label>
+      <label>Stock mínimo<input id="mov-min" name="stock_minimo" type="number" min="0" max="999999"></label>
+    </div>
+    <label>Motivo / Referencia<input id="mov-reason" name="motivo" maxlength="250" placeholder="Ej. Embotellado Lote 2026-05 en vinata" required></label>
+    <p id="mov-error" class="notice error" role="alert" hidden></p>
+    <div class="dialog-actions">
+      <button type="button" class="button secondary" data-close="movement-dialog">Cancelar</button>
+      <button type="submit" id="mov-submit" class="button">Guardar movimiento</button>
+    </div>
+  </form>
+</dialog>
+{% endblock %}

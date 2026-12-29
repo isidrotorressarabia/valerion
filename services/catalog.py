@@ -63,6 +63,10 @@ class ProductInput(ProductExtra):
     descripcion: str = Field(min_length=10, max_length=2000)
     link_venta: HttpUrl | None = None
     imagen_url: str = Field(max_length=2083)
+    stock: int = Field(default=20, ge=0, le=999999)
+    stock_minimo: int = Field(default=5, ge=0, le=999999)
+    sku: str = Field(default="", max_length=60)
+    lote: str = Field(default="", max_length=60)
 
     @field_validator("link_venta", mode="before")
     @classmethod
@@ -96,6 +100,10 @@ def now_iso() -> str:
 
 
 def public_product(row: dict[str, Any]) -> dict[str, Any]:
+    extra = ProductExtra.model_validate_json(row["extra_json"]).model_dump(mode="json")
+    stock = int(row.get("stock", 20))
+    if stock <= 0 and extra.get("availability") == "available":
+        extra["availability"] = "sold_out"
     return {
         "ruta": seo.product_path(row),
         "id": row["id"],
@@ -106,7 +114,11 @@ def public_product(row: dict[str, Any]) -> dict[str, Any]:
         "imagen_url": row["imagen_url"],
         "creado_en": row["creado_en"],
         "actualizado_en": row["actualizado_en"],
-        **ProductExtra.model_validate_json(row["extra_json"]).model_dump(mode="json"),
+        "stock": stock,
+        "stock_minimo": int(row.get("stock_minimo", 5)),
+        "sku": row.get("sku", "") or "",
+        "lote": row.get("lote", "") or "",
+        **extra,
     }
 
 
@@ -117,13 +129,18 @@ def values(product: ProductInput) -> tuple:
         product.descripcion,
         str(product.link_venta) if product.link_venta else None,
         str(product.imagen_url),
+        product.stock,
+        product.stock_minimo,
+        product.sku,
+        product.lote,
     )
 
 
 def insert_product(cursor: Cursor, product: ProductInput) -> int:
     timestamp = now_iso()
     cursor.execute(
-        "INSERT INTO mezcales(nombre,precio_centavos,descripcion,link_venta,imagen_url,creado_en,actualizado_en,extra_json) VALUES(%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+        """INSERT INTO mezcales(nombre,precio_centavos,descripcion,link_venta,imagen_url,stock,stock_minimo,sku,lote,creado_en,actualizado_en,extra_json)
+           VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id""",
         (*values(product), timestamp, timestamp, extra_json(product)),
     )
     return cursor.fetchone()["id"]

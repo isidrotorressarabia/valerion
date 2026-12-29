@@ -1,9 +1,20 @@
 """Trusted origins and integration settings loaded once per application."""
 
 from dataclasses import dataclass, field
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlsplit
 from collections.abc import Mapping
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+
+def _cents(raw: str | None, default: int) -> int:
+    if raw is None or not str(raw).strip():
+        return default
+    try:
+        val = int((Decimal(str(raw).strip()) * 100).quantize(Decimal("1")))
+        return max(0, val)
+    except (InvalidOperation, ValueError):
+        return default
 
 
 @dataclass(frozen=True)
@@ -19,6 +30,10 @@ class Settings:
     proxy_hops: int = 0
     notify_email: str = ""
     consent_required: bool = False
+    smtp_host: str = "smtp.gmail.com"
+    smtp_port: int = 465
+    shipping_cost_cents: int = 0
+    free_shipping_cents: int = 200000
 
     @classmethod
     def load(cls, config: Mapping[str, str]) -> "Settings":
@@ -76,14 +91,19 @@ class Settings:
             raise RuntimeError("PROXY_HOPS debe ser un entero entre 0 y 5.") from None
         if not 0 <= hops <= 5:
             raise RuntimeError("PROXY_HOPS debe ser un entero entre 0 y 5.")
+        smtp_host = (config.get("SMTP_HOST") or "smtp.gmail.com").strip()
+        try:
+            smtp_port = int(config.get("SMTP_PORT") or 465)
+        except ValueError:
+            smtp_port = 465
         return cls(
             production,
             origin,
             tuple(sorted(hosts)),
             secret,
             collector,
-            config.get("SMTP_EMAIL", ""),
-            config.get("SMTP_PASSWORD", ""),
+            config.get("SMTP_EMAIL", "").strip(),
+            config.get("SMTP_PASSWORD", "").strip(),
             edge_secret,
             proxy_hops=hops,
             notify_email=config.get("NOTIFY_EMAIL", "").strip(),
@@ -91,6 +111,10 @@ class Settings:
                 "REQUIRE_LEGAL_CONSENT", "true" if production else "false"
             ).lower()
             == "true",
+            smtp_host=smtp_host,
+            smtp_port=smtp_port,
+            shipping_cost_cents=_cents(config.get("SHIPPING_COST_MXN"), 0),
+            free_shipping_cents=_cents(config.get("FREE_SHIPPING_MXN"), 200000),
         )
 
 

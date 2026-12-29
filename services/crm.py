@@ -1,10 +1,11 @@
-"""Profiles, customer-owned purchase history and permissioned interaction records."""
+"""Profiles, customer-owned purchase history, detailed receipts and permissioned interaction records."""
 
 from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, HTTPException, Query
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from infrastructure import audit, database
 from services.logistics import FIELDS, event
+from services.mail import tracking_url
 
 Channel = Literal["email", "telefono", "whatsapp", "tienda", "web"]
 
@@ -107,16 +108,50 @@ def save_profile(app: FastAPI, customer_id: int, body) -> None:
 def purchase_page(app, cid: int, page: int) -> dict:
     with database(app) as (_, cur):
         cur.execute(
-            """SELECT id,producto_id,producto_nombre AS producto,monto_centavos,estado,pago_id,
-                       creado_en,actualizado_en,entrega_segura FROM ordenes
-                       WHERE cliente_id=%s ORDER BY id DESC LIMIT 21 OFFSET %s""",
+            """SELECT id,producto_id,producto_nombre AS producto,monto_centavos,
+                      costo_envio_centavos,estado,pago_id,pago_verificado,
+                      paqueteria,guia_rastreo,notas_envio,
+                      creado_en,actualizado_en,entrega_segura
+               FROM ordenes
+               WHERE cliente_id=%s ORDER BY id DESC LIMIT 21 OFFSET %s""",
             (cid, (page - 1) * 20),
         )
         rows = cur.fetchall()
+        page_rows = rows[:20]
+        order_ids = [r["id"] for r in page_rows]
+        items_by_order: dict[int, list[dict]] = {}
+        if order_ids:
+            cur.execute(
+                """SELECT orden_id,producto_id,producto_nombre,cantidad,precio_unitario_centavos
+                   FROM orden_items WHERE orden_id = ANY(%s) ORDER BY id""",
+                (order_ids,),
+            )
+            for item in cur.fetchall():
+                oid = item.pop("orden_id")
+                items_by_order.setdefault(oid, []).append(item)
+
     result = []
-    for row in rows[:20]:
+    for row in page_rows:
         data = app.state.vault.open(f"ordenes:{row['id']}", row.pop("entrega_segura"))
-        result.append({**row, "entrega": data})
+        line_items = items_by_order.get(row["id"]) or [
+            {
+                "producto_id": row["producto_id"],
+                "producto_nombre": row["producto"] or "Producto histórico",
+                "cantidad": 1,
+                "precio_unitario_centavos": max(
+                    0, int(row["monto_centavos"]) - int(row.get("costo_envio_centavos") or 0)
+                )
+                or int(row["monto_centavos"]),
+            }
+        ]
+        result.append(
+            {
+                **row,
+                "entrega": data,
+                "items": line_items,
+                "rastreo_url": tracking_url(row.get("paqueteria", ""), row.get("guia_rastreo", "")),
+            }
+        )
     return {"items": result, "page": page, "siguiente": len(rows) > 20}
 
 
@@ -126,6 +161,50 @@ def attach_crm(app, customer, require_admin, require_write):
         user: Annotated[dict, Depends(customer)], page: int = Query(1, ge=1, le=100000)
     ):
         return purchase_page(app, user["id"], page)
+
+    @app.get("/api/clientes/ordenes/{orden_id}/ticket")
+    def order_ticket(orden_id: int, user: Annotated[dict, Depends(customer)]):
+        with database(app) as (_, cur):
+            cur.execute(
+                """SELECT id,producto_id,producto_nombre AS producto,monto_centavos,
+                          costo_envio_centavos,estado,pago_id,pago_verificado,
+                          paqueteria,guia_rastreo,notas_envio,
+                          creado_en,actualizado_en,entrega_segura
+                   FROM ordenes WHERE id=%s AND cliente_id=%s""",
+                (orden_id, user["id"]),
+            )
+            row = cur.fetchone()
+            if not row:
+                raise HTTPException(404, "Pedido no encontrado.")
+            cur.execute(
+                """SELECT producto_id,producto_nombre,cantidad,precio_unitario_centavos
+                   FROM orden_items WHERE orden_id=%s ORDER BY id""",
+                (orden_id,),
+            )
+            line_items = cur.fetchall()
+        delivery = app.state.vault.open(f"ordenes:{row['id']}", row.pop("entrega_segura"))
+        shipping_cents = int(row.get("costo_envio_centavos") or 0)
+        total_cents = int(row["monto_centavos"])
+        subtotal_cents = max(0, total_cents - shipping_cents)
+        if not line_items:
+            line_items = [
+                {
+                    "producto_id": row["producto_id"],
+                    "producto_nombre": row["producto"] or "Producto histórico",
+                    "cantidad": 1,
+                    "precio_unitario_centavos": subtotal_cents or total_cents,
+                }
+            ]
+        return {
+            **row,
+            "cliente": {"nombre": user["nombre"], "email": user["email"]},
+            "entrega": delivery,
+            "items": line_items,
+            "subtotal_centavos": subtotal_cents,
+            "costo_envio_centavos": shipping_cents,
+            "total_centavos": total_cents,
+            "rastreo_url": tracking_url(row.get("paqueteria", ""), row.get("guia_rastreo", "")),
+        }
 
     @app.get("/api/admin/clientes/{cid}/historial")
     def history(

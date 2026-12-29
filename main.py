@@ -27,6 +27,7 @@ from services import commerce, seo, admin_auth
 from services.admin_auth import current_session, require_admin, require_write
 from services.catalog import ContentInput, ProductInput, Product, now_iso, public_product, insert_product, values, extra_json, MEDIA_NAME
 from services.crm import attach_crm
+from services.inventory import attach_inventory
 from services import legal
 from services.mail import worker as mail_worker
 from services.logistics import upgrade as upgrade_logistics
@@ -183,7 +184,7 @@ def create_app(db_url: str | None = None, admin_password: str | None = None,
                 with database(app) as (_,cur):
                     cur.execute("SELECT value FROM metadata WHERE key='commerce_schema'")
                     schema=cur.fetchone()
-                    if not schema or schema["value"]!="5":
+                    if not schema or schema["value"] not in {"5", "6"}:
                         raise RuntimeError("Ejecuta la migración antes de servir tráfico.")
                     cur.execute("SELECT value FROM metadata WHERE key='delivery_key_check'")
                     app.state.vault.open("metadata:delivery_key_check",cur.fetchone()["value"])
@@ -201,7 +202,7 @@ def create_app(db_url: str | None = None, admin_password: str | None = None,
             if app.state.gateway:
                 app.state.gateway.http.close()
 
-    app = FastAPI(title="Valerion · API de catálogo y contenido", version="4.0.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None if settings.production and config.get('API_DOCS_PUBLIC','false').lower()!='true' else '/openapi.json')
+    app = FastAPI(title="Valerion · API de catálogo y contenido", version="4.4.0", lifespan=lifespan, docs_url=None, redoc_url=None, openapi_url=None if settings.production and config.get('API_DOCS_PUBLIC','false').lower()!='true' else '/openapi.json')
     app.add_middleware(GZipMiddleware,minimum_size=1200)
     app.add_middleware(CORSMiddleware,allow_origins=[settings.origin],allow_credentials=True,
                        allow_methods=['GET','HEAD','POST','PUT','PATCH','DELETE'],allow_headers=['Content-Type','X-CSRF-Token'])
@@ -434,7 +435,7 @@ def create_app(db_url: str | None = None, admin_password: str | None = None,
     def diagnostics(session:Annotated[dict,Depends(require_admin)]):
         with database(app) as (_,cursor):
             cursor.execute('SELECT id,action,entity,actor,created_at FROM audit_log ORDER BY id DESC LIMIT 50');events=cursor.fetchall()
-        return {'version':'4.0.0','pool':app.state.pool.get_stats(),'content_cache':app.state.content_cache.stats(),'catalog_cache':app.state.catalog_cache.stats(),'events':events}
+        return {'version':'4.4.0','pool':app.state.pool.get_stats(),'content_cache':app.state.content_cache.stats(),'catalog_cache':app.state.catalog_cache.stats(),'events':events}
 
     @app.get('/health',tags=['Sistema'])
     def health():return {'status':'ok'}
@@ -500,7 +501,7 @@ def create_app(db_url: str | None = None, admin_password: str | None = None,
             audit(cursor,'update_product',str(product_id),app.state.username)
             for reference in [body.imagen_url]+[x.url for x in body.gallery]+[x.image for x in body.blocks if x.image]:
                 validate_reference(cursor,reference)
-            cursor.execute("UPDATE mezcales SET nombre=%s,precio_centavos=%s,descripcion=%s,link_venta=%s,imagen_url=%s,actualizado_en=%s,extra_json=%s WHERE id=%s", (*values(body), now_iso(), extra_json(body), product_id))
+            cursor.execute("UPDATE mezcales SET nombre=%s,precio_centavos=%s,descripcion=%s,link_venta=%s,imagen_url=%s,stock=%s,stock_minimo=%s,sku=%s,lote=%s,actualizado_en=%s,extra_json=%s WHERE id=%s", (*values(body), now_iso(), extra_json(body), product_id))
             if cursor.rowcount == 0:
                 raise HTTPException(404, "No encontramos ese mezcal.")
             cursor.execute("SELECT * FROM mezcales WHERE id=%s", (product_id,))
@@ -541,6 +542,7 @@ def create_app(db_url: str | None = None, admin_password: str | None = None,
     admin_auth.attach(app)
     attach_crm(app,customer,require_admin,require_write)
     commerce.attach(app,templates,require_admin,require_write,current_session)
+    attach_inventory(app,templates,require_admin,require_write,current_session)
     seo.attach(app)
     return app
 

@@ -91,7 +91,7 @@ def catalog_page(app,convert,query='',sort='recientes',include_drafts=False,page
         with database(app) as (_,cursor):
             cursor.execute('SELECT count(*) AS total FROM mezcales'+where,params);total=cursor.fetchone()['total']
             # Page responses omit long descriptions/collections: edit and detail fetch one record.
-            columns="id,nombre,precio_centavos,descripcion,link_venta,imagen_url,creado_en,actualizado_en,(extra_json::jsonb - 'gallery' - 'blocks' - 'specs')::text AS extra_json"
+            columns="id,nombre,precio_centavos,descripcion,link_venta,imagen_url,creado_en,actualizado_en,stock,stock_minimo,sku,lote,(extra_json::jsonb - 'gallery' - 'blocks' - 'specs')::text AS extra_json"
             cursor.execute('SELECT '+columns+' FROM mezcales'+where+' ORDER BY '+ORDER[sort]+' LIMIT %s OFFSET %s',(*params,page_size,(page-1)*page_size))
             items=[convert(row) for row in cursor.fetchall()]
         return {'items':items,'total':total,'page':page,'page_size':page_size,'pages':max(1,(total+page_size-1)//page_size)}
