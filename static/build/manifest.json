@@ -1,18 +1,18 @@
 {
-  "css/enhancements.css": "enhancements.13c569dbd6670e45.css",
-  "css/style.css": "style.e88e7ee2906a1141.css",
-  "js/account-extra.js": "account-extra.833cbc677f96afd3.js",
-  "js/account.js": "account.bad937d7803e2709.js",
+  "js/account-extra.js": "account-extra.c74045e7878d7cf4.js",
+  "js/account.js": "account.999a53d19a29d44e.js",
   "js/admin.js": "admin.915cdffec46001c3.js",
   "js/catalog.js": "catalog.c6de9bab1944df98.js",
   "js/content.js": "content.dae6e21aebc0d091.js",
   "js/customers.js": "customers.bc4018b9563fcd9b.js",
   "js/editor-kit.js": "editor-kit.8516fd6d2b4ef12a.js",
-  "js/inventory.js": "inventory.9bf8fa5428c48984.js",
+  "js/inventory.js": "inventory.a1d6a5f05551f857.js",
   "js/login.js": "login.ebc312644d4ee3b9.js",
-  "js/public.js": "public.fb07d6b5de2c3f63.js",
-  "js/sales.js": "sales.d8cb7dc53f5608d2.js",
+  "js/public.js": "public.9ef214a5361d096f.js",
+  "js/sales.js": "sales.d3701a047cd0f4b3.js",
   "js/shared.js": "shared.1d8ebadc93097aac.js",
-  "js/studio.js": "studio.e8b290367dd7c50d.js",
-  "js/system.js": "system.7681ce20dcac56ee.js"
+  "js/studio.js": "studio.2ccdbc6ea1fa0a69.js",
+  "js/system.js": "system.7681ce20dcac56ee.js",
+  "css/enhancements.css": "enhancements.038ee23eedaefb6e.css",
+  "css/style.css": "style.e88e7ee2906a1141.css"
 }
