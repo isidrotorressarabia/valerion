@@ -1,8 +1,7 @@
 """Cola durable de confirmaciones, tickets detallados y correos electrónicos de seguimiento.
 
-El SMTP nunca se ejecuta con una transacción abierta: primero se reserva el envío
-(arrendamiento de pocos minutos), después se envía y por último se registra el resultado.
-Un fallo programa el siguiente intento con retroceso exponencial.
+Soporta envío vía API HTTPS de Brevo (puerto 443, compatible con el plan gratuito de Render)
+y respaldo mediante SMTP SSL/STARTTLS. El envío nunca se ejecuta con una transacción abierta.
 """
 
 import asyncio
@@ -14,6 +13,7 @@ from decimal import Decimal
 from email.message import EmailMessage
 from urllib.parse import quote
 
+import httpx
 from fastapi import FastAPI
 
 from infrastructure import database
@@ -21,6 +21,7 @@ from infrastructure import database
 LOG = logging.getLogger("valerion")
 MAX_ATTEMPTS = 8
 INVALID_DOMAIN = "@invalid.local"  # cuentas eliminadas (anonimizadas)
+BREVO_URL = "https://api.brevo.com/v3/smtp/email"
 
 CARRIER_URLS = {
     "dhl": "https://www.dhl.com/mx-es/home/rastreo.html?tracking-id={code}",
@@ -34,10 +35,53 @@ CARRIER_URLS = {
 
 def configured(app: FastAPI) -> bool:
     config = app.state.settings
-    return bool(config.smtp_email and config.smtp_password)
+    return bool(config.smtp_email and (getattr(config, "brevo_api_key", "") or config.smtp_password))
+
+
+def _send_brevo(config, msg: EmailMessage) -> None:
+    text_part = msg.get_body(preferencelist=("plain",))
+    html_part = msg.get_body(preferencelist=("html",))
+    payload = {
+        "sender": {
+            "name": getattr(config, "brevo_sender_name", "Valerion") or "Valerion",
+            "email": config.smtp_email,
+        },
+        "to": [{"email": str(msg["To"])}],
+        "subject": str(msg["Subject"]),
+    }
+    if html_part is not None:
+        payload["htmlContent"] = html_part.get_content()
+    if text_part is not None:
+        payload["textContent"] = text_part.get_content()
+    elif html_part is None:
+        payload["textContent"] = msg.get_content()
+    if msg["Message-ID"]:
+        payload["headers"] = {"Message-ID": str(msg["Message-ID"])}
+    try:
+        response = httpx.post(
+            BREVO_URL,
+            headers={
+                "api-key": config.brevo_api_key,
+                "accept": "application/json",
+                "content-type": "application/json",
+            },
+            json=payload,
+            timeout=httpx.Timeout(10.0, connect=4.0),
+        )
+        response.raise_for_status()
+    except httpx.HTTPStatusError as exc:
+        LOG.warning(
+            "brevo_http_error status=%s body=%s",
+            exc.response.status_code,
+            exc.response.text[:300],
+        )
+        raise
 
 
 def _send(config, msg: EmailMessage) -> None:
+    if getattr(config, "brevo_api_key", ""):
+        _send_brevo(config, msg)
+        return
     host = getattr(config, "smtp_host", "smtp.gmail.com") or "smtp.gmail.com"
     port = int(getattr(config, "smtp_port", 465) or 465)
     ctx = ssl.create_default_context()
@@ -99,7 +143,7 @@ def send_plain(app: FastAPI, to: str, subject: str, body: str) -> bool:
     msg.set_content(body)
     try:
         _send(config, msg)
-    except (OSError, smtplib.SMTPException):
+    except (OSError, smtplib.SMTPException, httpx.HTTPError):
         LOG.warning("correo_no_enviado asunto=%s", subject[:60])
         return False
     return True
@@ -127,7 +171,7 @@ def send_branded(
     msg.add_alternative(html_body, subtype="html")
     try:
         _send(config, msg)
-    except (OSError, smtplib.SMTPException):
+    except (OSError, smtplib.SMTPException, httpx.HTTPError):
         LOG.warning("correo_no_enviado asunto=%s", subject[:60])
         return False
     return True
@@ -235,7 +279,7 @@ def deliver(app: FastAPI, order_id: int) -> None:
         try:
             _send(config, msg)
             sent = True
-        except (OSError, smtplib.SMTPException):
+        except (OSError, smtplib.SMTPException, httpx.HTTPError):
             LOG.warning("confirmacion_correo_pendiente orden=%s", order_id)
     with database(app) as (_, cur):
         if sent or skip:

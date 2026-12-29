@@ -32,6 +32,8 @@ class Settings:
     consent_required: bool = False
     smtp_host: str = "smtp.gmail.com"
     smtp_port: int = 465
+    brevo_api_key: str = field(default="", repr=False)
+    brevo_sender_name: str = "Valerion"
     shipping_cost_cents: int = 0
     free_shipping_cents: int = 200000
 
@@ -96,13 +98,16 @@ class Settings:
             smtp_port = int(config.get("SMTP_PORT") or 465)
         except ValueError:
             smtp_port = 465
+        sender_email = (
+            config.get("BREVO_SENDER_EMAIL") or config.get("SMTP_EMAIL") or ""
+        ).strip()
         return cls(
             production,
             origin,
             tuple(sorted(hosts)),
             secret,
             collector,
-            config.get("SMTP_EMAIL", "").strip(),
+            sender_email,
             config.get("SMTP_PASSWORD", "").strip(),
             edge_secret,
             proxy_hops=hops,
@@ -113,6 +118,8 @@ class Settings:
             == "true",
             smtp_host=smtp_host,
             smtp_port=smtp_port,
+            brevo_api_key=(config.get("BREVO_API_KEY") or "").strip(),
+            brevo_sender_name=(config.get("BREVO_SENDER_NAME") or "Valerion").strip(),
             shipping_cost_cents=_cents(config.get("SHIPPING_COST_MXN"), 0),
             free_shipping_cents=_cents(config.get("FREE_SHIPPING_MXN"), 200000),
         )
